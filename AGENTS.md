@@ -186,7 +186,10 @@ that address and language, which goes on when the page is gone and puts its
 summary into the cache. A cached summary shows when it was saved and a
 button to summarize again. The list lives in the LiveView process. Its addresses go into the address bar (`/<address><address>`),
 and opening that address summarizes them again (`docs/decisions/011`). So
-`tldr.tf/` in front of a link, or of several in a row, summarizes them. Next
+`tldr.tf/` in front of a link, or of several in a row, summarizes them. A
+link to one address with a cached summary shows that summary in its link
+preview (`TldrWeb.Layouts.share_preview/1`), a video with its preview
+image. The first, static answer only reads the cache. Next
 to it, `TldrWeb.PrivacyLive` at `/privacy` says what happens to the reader's
 data. The footer and the wordmark live in `TldrWeb.Layouts` and both pages
 share them.
