@@ -56,17 +56,6 @@ defmodule Tldr.JobTest do
     refute_received {:model, _}
   end
 
-  test "fresh runs the summary again and replaces the cached one", %{url: url} do
-    Cache.put(%Tldr.Summary{url: url, kind: :web, tldr: "Old.", points: []}, "en")
-
-    again = Task.async(fn -> Job.summarize(url, fresh: true) end)
-    assert_receive {:model, model}, @wait
-    send(model, {:answer, "New."})
-    assert {:ok, %{tldr: "New."}, nil} = Task.await(again)
-
-    assert {:ok, %{tldr: "New."}, %DateTime{}} = Job.summarize(url)
-  end
-
   test "an error is not cached and runs again", %{url: url} do
     failed = Task.async(fn -> Job.summarize(url) end)
     assert_receive {:model, model}, @wait

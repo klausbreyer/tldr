@@ -10,7 +10,8 @@ defmodule TldrWeb.SummaryLive do
 
   The summaries run as `Tldr.Job`s, so they go on when the page is gone.
   A summary from the last day comes from `Tldr.Cache`, with the time it was
-  saved and a button to summarize again (`docs/decisions/013`). The connect
+  saved (`docs/decisions/013`). After a switch of the language, a summary
+  in the other language offers to summarize itself again. The connect
   param `offset`, the browser's time zone in minutes east of UTC, sets the
   clock of that time.
 
@@ -70,12 +71,15 @@ defmodule TldrWeb.SummaryLive do
      |> push_patch(to: share_path(socket.assigns.items), replace: true)}
   end
 
-  # Summarizes a cached address again and replaces it.
-  def handle_event("refresh", %{"id" => id}, socket) do
+  # Summarizes an item again in the language the reader switched to. The
+  # cache answers when someone did that already.
+  def handle_event("translate", %{"id" => id}, socket) do
+    language = socket.assigns.language
+
     case Enum.find(socket.assigns.items, &(to_string(&1.id) == id)) do
-      %{saved: %DateTime{}} = item ->
-        item = %{item | status: :running, saved: nil}
-        socket = run(socket, item, fresh: true)
+      %{status: :done, language: other} = item when other != language ->
+        item = %{item | status: :running, saved: nil, language: language}
+        socket = run(socket, item)
         {:noreply, assign(socket, items: replace(socket.assigns.items, item))}
 
       _gone ->
@@ -255,10 +259,27 @@ defmodule TldrWeb.SummaryLive do
         {message(@item.error, @language)}
       </p>
       <div :if={@item.status == :error && @item.url} class="mt-3">
-        <.open_link href={@item.url} class="text-[15px] font-medium" language={@language} />
+        <.open_link
+          href={@item.url}
+          class="text-[15px] font-medium"
+          label={Words.t(@language, :open)}
+        />
       </div>
 
       <div :if={@item.status == :done} class="mt-4">
+        <div :if={@item.language != @language} class="mb-4">
+          <button
+            type="button"
+            class="group -my-3 inline-flex cursor-pointer items-center gap-1.5 py-3 text-[15px] font-medium"
+            phx-click="translate"
+            phx-value-id={@item.id}
+          >
+            <span class="underline decoration-line-strong underline-offset-4 group-hover:decoration-text">
+              {Words.t(@language, :summarize_in)}
+            </span>
+            <.icon name="hero-language" class="size-4" />
+          </button>
+        </div>
         <p class={[
           "mb-5 max-w-[34rem] text-pretty sm:mb-6",
           if(@single,
@@ -279,11 +300,11 @@ defmodule TldrWeb.SummaryLive do
             {keep_compounds(point)}
           </li>
         </ul>
-        <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium whitespace-nowrap sm:mt-6 sm:gap-x-5">
+        <div class="mt-5 text-[15px] font-medium whitespace-nowrap sm:mt-6">
           <button
             type="button"
             class="group -my-3 inline-flex cursor-pointer items-center gap-1.5 py-3"
-            data-copy={copy_text(@item.summary)}
+            data-copy={copy_text(@item)}
             data-copied={Words.t(@language, :copied)}
             phx-click={JS.dispatch("tldr:copy")}
           >
@@ -295,19 +316,14 @@ defmodule TldrWeb.SummaryLive do
             </span>
             <.icon name="hero-square-2-stack" class="size-4" />
           </button>
-          <.open_link href={@item.summary.url} language={@language} />
-          <button
-            :if={@item.saved}
-            type="button"
-            class="group -my-3 inline-flex cursor-pointer items-center gap-1.5 py-3"
-            phx-click="refresh"
-            phx-value-id={@item.id}
-          >
-            <span class="underline decoration-line-strong underline-offset-4 group-hover:decoration-text">
-              {Words.t(@language, :refresh)}
-            </span>
-            <.icon name="hero-arrow-path" class="size-4" />
-          </button>
+        </div>
+        <%!-- Where the summary can be shared, and where it comes from. --%>
+        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium whitespace-nowrap sm:gap-x-5">
+          <.open_link href={share_url(@item.url)} label={Words.t(@language, :tldr_link)} />
+          <.open_link
+            href={@item.summary.url}
+            label={Words.t(@language, :source_link, name: source_name(@item))}
+          />
         </div>
       </div>
     </article>
@@ -315,10 +331,11 @@ defmodule TldrWeb.SummaryLive do
   end
 
   attr :href, :string, required: true
-  attr :language, :string, required: true
+  attr :label, :string, required: true
   attr :class, :string, default: nil
 
-  # "Open link" with its arrow outside the underline, like the glyph of Copy.
+  # A link that opens in a new tab, its arrow outside the underline like the
+  # glyph of Copy.
   defp open_link(assigns) do
     ~H"""
     <a
@@ -328,7 +345,7 @@ defmodule TldrWeb.SummaryLive do
       class={["group -my-3 inline-flex items-center gap-1.5 py-3", @class]}
     >
       <span class="underline decoration-line-strong underline-offset-4 group-hover:decoration-text">
-        {Words.t(@language, :open)}
+        {@label}
       </span>
       <.icon name="hero-arrow-up-right" class="size-3.5" />
     </a>
@@ -337,15 +354,16 @@ defmodule TldrWeb.SummaryLive do
 
   # Puts one item per address in the paste on top, each with its job.
   defp summarize(socket, paste) do
-    new_items = paste |> Source.addresses() |> Enum.map(&new_item/1)
+    language = socket.assigns.language
+    new_items = paste |> Source.addresses() |> Enum.map(&new_item(&1, language))
     socket = Enum.reduce(new_items, socket, &run(&2, &1))
     assign(socket, items: new_items ++ socket.assigns.items)
   end
 
   # Waits for the item's summary, from the cache or from its job. The
   # address without its fragment, so every form of a page shares one.
-  defp run(socket, item, opts \\ []) do
-    opts = [language: socket.assigns.language] ++ opts
+  defp run(socket, item) do
+    opts = [language: item.language]
     address = item.url || item.address
     start_async(socket, {:summary, item.id}, fn -> Job.summarize(address, opts) end)
   end
@@ -395,8 +413,8 @@ defmodule TldrWeb.SummaryLive do
   # `url` is the full form of the address without its fragment, which would
   # hide the rest of the address bar from the server. It is nil when the
   # address is not valid. The cache keeps summaries under it, and a failed
-  # item's "Open link" leads there.
-  defp new_item(address) do
+  # item's "Open link" leads there. `language` is the language of its summary.
+  defp new_item(address, language) do
     {kind, url} =
       case Source.parse(address) do
         {:ok, {kind, url}} -> {kind, url |> String.split("#") |> hd()}
@@ -409,6 +427,7 @@ defmodule TldrWeb.SummaryLive do
       url: url,
       kind: kind,
       video: Source.video_id(address),
+      language: language,
       status: :running,
       saved: nil
     }
@@ -476,11 +495,18 @@ defmodule TldrWeb.SummaryLive do
   defp waiting_word(:youtube), do: :waiting_video
   defp waiting_word(:web), do: :waiting_page
 
-  defp copy_text(summary) do
+  # The address of a summary on tldr.tf (`docs/decisions/011`).
+  defp share_url(address), do: url(~p"/") <> address
+
+  defp source_name(%{kind: :youtube}), do: "YouTube"
+  defp source_name(%{summary: summary}), do: host(summary.url)
+
+  # What "Copy summary" copies: the summary and its tldr.tf address.
+  defp copy_text(%{summary: summary, url: url}) do
     points = Enum.map_join(summary.points, "\n", &"- #{&1}")
 
     Enum.join(
-      Enum.reject([summary.title, summary.tldr, points, summary.url], &(&1 in [nil, ""])),
+      Enum.reject([summary.title, summary.tldr, points, share_url(url)], &(&1 in [nil, ""])),
       "\n\n"
     )
   end

@@ -64,7 +64,7 @@ defmodule TldrWeb.SummaryLiveTest do
     assert has_element?(view, ~s(footer a[href="https://tldr.tf/privacy"][target="_blank"]))
     refute has_element?(view, "footer a:not([target='_blank'])")
     assert render_async(view) =~ "Summary of Page /one."
-    assert view |> element("button", "DE") |> render_click() =~ "Kopieren"
+    assert view |> element("button", "DE") |> render_click() =~ "Zusammenfassung kopieren"
     refute has_element?(view, "#summarize")
   end
 
@@ -249,8 +249,7 @@ defmodule TldrWeb.SummaryLiveTest do
     refute has_element?(view, "#summaries .tldr-pulse")
   end
 
-  test "a summary from the last day comes from the cache, with its time and a refresh",
-       %{conn: conn} do
+  test "a summary from the last day comes from the cache, with its time", %{conn: conn} do
     Tldr.Cache.put(
       %Tldr.Summary{
         url: "https://example.com/one",
@@ -268,27 +267,70 @@ defmodule TldrWeb.SummaryLiveTest do
     html = render_async(view)
     assert html =~ "The cached summary."
     assert html =~ "Summary of Page /two."
-    assert has_element?(view, "#summaries button", "Refresh")
     assert has_element?(view, "#summaries", "saved today")
-
-    view |> element("#summaries button", "Refresh") |> render_click()
-    html = render_async(view)
-    assert html =~ "Summary of Page /one."
-    refute html =~ "The cached summary."
-    refute has_element?(view, "#summaries button", "Refresh")
   end
 
   test "the next reader of an address gets the cached summary without a new request",
        %{conn: conn} do
     {:ok, first, _html} = live(conn, "/https://example.com/one")
     assert render_async(first) =~ "Summary of Page /one."
-    refute has_element?(first, "#summaries button", "Refresh")
+    refute has_element?(first, "#summaries", "saved today")
 
     Req.Test.stub(Tldr.OpenRouter, fn _conn -> flunk("the model was asked again") end)
 
     {:ok, next, _html} = live(build_conn(), "/https://example.com/one")
     assert render_async(next) =~ "Summary of Page /one."
-    assert has_element?(next, "#summaries button", "Refresh")
+    assert has_element?(next, "#summaries", "saved today")
+  end
+
+  test "a summary copies with its tldr.tf link and links to tldr.tf and its source",
+       %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/https://example.com/one")
+    render_async(view)
+
+    share = TldrWeb.Endpoint.url() <> "/https://example.com/one"
+    assert has_element?(view, ~s(#summaries a[href="#{share}"][target="_blank"]), "tldr.tf link")
+
+    assert has_element?(
+             view,
+             ~s(#summaries a[href="https://example.com/one"][target="_blank"]),
+             "example.com link"
+           )
+
+    [copy] =
+      view
+      |> element("#summaries button", "Copy summary")
+      |> render()
+      |> Floki.parse_fragment!()
+      |> Floki.attribute("data-copy")
+
+    assert copy ==
+             "Page /one\n\nSummary of Page /one.\n\n- A point.\n- Another point.\n\n#{share}"
+  end
+
+  test "after a language switch a summary offers itself in the new language", %{conn: conn} do
+    test = self()
+
+    Req.Test.stub(Tldr.OpenRouter, fn conn ->
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      language = if body =~ "German", do: "de", else: "en"
+      send(test, {:model, language})
+      answer = Jason.encode!(%{"tldr" => "Summary in #{language}.", "points" => []})
+      Req.Test.json(conn, %{"choices" => [%{"message" => %{"content" => answer}}]})
+    end)
+
+    {:ok, view, _html} = live(conn, "/https://example.com/one")
+    assert render_async(view) =~ "Summary in en."
+    refute has_element?(view, "#summaries button", "Summarize in")
+
+    render_click(view, "language", %{"language" => "de"})
+    view |> element("#summaries button", "Auf Deutsch zusammenfassen") |> render_click()
+    html = render_async(view)
+
+    assert html =~ "Summary in de."
+    refute html =~ "Summary in en."
+    assert_received {:model, "de"}
+    refute has_element?(view, "#summaries button", "Auf Deutsch zusammenfassen")
   end
 
   test "the saved date says today, drops the current year and keeps older years" do
