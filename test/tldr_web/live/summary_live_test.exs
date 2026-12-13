@@ -332,12 +332,56 @@ defmodule TldrWeb.SummaryLiveTest do
 
   test "a shared link shows the wordmark and the words in the reader's language", %{conn: conn} do
     html = conn |> put_req_header("accept-language", "de") |> get(~p"/") |> html_response(200)
-    assert html =~ ~r{<meta property="og:image" content="http://[^/"]+/images/og.png">}
-    assert html =~ ~s(<meta name="twitter:card" content="summary_large_image">)
+    assert meta(html, "og:image") =~ ~r{\Ahttp://[^/]+/images/og.png\z}
+    assert meta(html, "twitter:card") == "summary_large_image"
+    assert meta(html, "og:title") == "tldr.tf, eine Zusammenfassung für jeden Link"
+    assert meta(html, "og:description") =~ "Webseite oder YouTube"
+  end
 
-    assert html =~
-             ~s(<meta property="og:title" content="tldr.tf, eine Zusammenfassung für jeden Link">)
+  test "a shared link to a cached video shows its summary and preview image", %{conn: conn} do
+    Tldr.Cache.put(
+      %Tldr.Summary{
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        kind: :youtube,
+        title: "The video",
+        tldr: "The video says one thing.",
+        points: []
+      },
+      "de"
+    )
 
-    assert html =~ ~s(<meta property="og:description" content="Webseite oder YouTube)
+    # A crawler names no language; a summary in another one still counts.
+    html = conn |> get("/https://youtu.be/dQw4w9WgXcQ") |> html_response(200)
+    assert meta(html, "og:title") == "The video"
+    assert meta(html, "og:description") == "The video says one thing."
+    assert meta(html, "og:image") =~ ~r{\Ahttp://[^/]+/thumbnail/dQw4w9WgXcQ\z}
+    assert meta(html, "og:image:width") == "480"
+  end
+
+  test "a shared link to a cached page shows its summary and the wordmark", %{conn: conn} do
+    Tldr.Cache.put(
+      %Tldr.Summary{url: "https://example.com/one", kind: :web, tldr: "The page.", points: []},
+      "en"
+    )
+
+    html = conn |> get("/https://example.com/one") |> html_response(200)
+    assert meta(html, "og:title") == "example.com"
+    assert meta(html, "og:description") == "The page."
+    assert meta(html, "og:image") =~ ~r{/images/og.png\z}
+
+    # Several addresses keep the preview of tldr.
+    html =
+      build_conn()
+      |> get("/https://example.com/onehttps://example.com/two")
+      |> html_response(200)
+
+    assert meta(html, "og:title") == "tldr.tf, a summary for any link"
+  end
+
+  defp meta(html, property) do
+    html
+    |> Floki.parse_document!()
+    |> Floki.attribute(~s(meta[property="#{property}"], meta[name="#{property}"]), "content")
+    |> Enum.join()
   end
 end

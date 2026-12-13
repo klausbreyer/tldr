@@ -183,6 +183,37 @@ defmodule TldrWeb.Layouts do
   end
 
   @doc """
+  The preview a shared link gets in chats and social posts, in the root
+  layout. A page that sets `preview` shows a summary there, a video with
+  its preview image through `/thumbnail/:id`. Without one it shows tldr.
+  """
+  attr :language, :string, required: true
+  attr :preview, :map, default: nil, doc: "`title`, `tldr` and `video`, a video id or nil"
+
+  def share_preview(assigns) do
+    ~H"""
+    <meta property="og:type" content="website" />
+    <%= if @preview do %>
+      <meta property="og:title" content={@preview.title} />
+      <meta property="og:description" content={@preview.tldr} />
+    <% else %>
+      <meta property="og:title" content={TldrWeb.Words.t(@language, :tagline)} />
+      <meta property="og:description" content={TldrWeb.Words.t(@language, :description)} />
+    <% end %>
+    <%= if @preview && @preview.video do %>
+      <meta property="og:image" content={url(~p"/thumbnail/#{@preview.video}")} />
+      <meta property="og:image:width" content="480" />
+      <meta property="og:image:height" content="360" />
+    <% else %>
+      <meta property="og:image" content={url(~p"/images/og.png")} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+    <% end %>
+    <meta name="twitter:card" content="summary_large_image" />
+    """
+  end
+
+  @doc """
   Shows the flash group with standard titles and content.
 
   ## Examples

@@ -13,11 +13,15 @@ defmodule TldrWeb.SummaryLive do
   saved and a button to summarize again (`docs/decisions/013`). The connect
   param `offset`, the browser's time zone in minutes east of UTC, sets the
   clock of that time.
+
+  The first answer to a link to one address carries its summary of the
+  last day in the preview for chats and social posts. It only reads the
+  cache, so a link preview never starts a summary.
   """
 
   use TldrWeb, :live_view
 
-  alias Tldr.{Job, Source}
+  alias Tldr.{Cache, Job, Language, Source}
   alias TldrWeb.Words
 
   # Switches the words and the language of the next summaries. The ones
@@ -32,6 +36,7 @@ defmodule TldrWeb.SummaryLive do
      assign(socket,
        page_title: "tldr.tf",
        items: [],
+       preview: nil,
        submits: 0,
        embedded: session["embedded"] == true,
        offset: if(params["offset"] in -900..900, do: params["offset"], else: 0)
@@ -48,7 +53,7 @@ defmodule TldrWeb.SummaryLive do
   def handle_params(_params, uri, %{assigns: %{items: []}} = socket) do
     case paste(uri) do
       nil -> {:noreply, socket}
-      paste -> {:noreply, summarize(socket, paste)}
+      paste -> {:noreply, socket |> summarize(paste) |> preview()}
     end
   end
 
@@ -344,6 +349,28 @@ defmodule TldrWeb.SummaryLive do
     address = item.url || item.address
     start_async(socket, {:summary, item.id}, fn -> Job.summarize(address, opts) end)
   end
+
+  # The cached summary of the one address on the page, for the link preview
+  # (`TldrWeb.Layouts.share_preview/1`). Only the first, static answer has
+  # a head. A crawler names no language, so a summary in another language
+  # counts too.
+  defp preview(socket) do
+    with false <- connected?(socket),
+         [%{url: url} = item] when is_binary(url) <- socket.assigns.items,
+         {:ok, summary, _saved} <-
+           [socket.assigns.language | Language.all()]
+           |> Enum.uniq()
+           |> Enum.find_value(:miss, &found(Cache.fetch(url, &1))) do
+      assign(socket,
+        preview: %{title: title(%{summary: summary}), tldr: summary.tldr, video: item.video}
+      )
+    else
+      _ -> socket
+    end
+  end
+
+  defp found(:miss), do: nil
+  defp found(hit), do: hit
 
   # Everything after the host is the paste, its query string included, so
   # the query of an address stays its own. Some proxies merge `//` into `/`.
