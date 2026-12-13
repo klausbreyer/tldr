@@ -78,7 +78,9 @@ jobs:
           # Bunny resolves the platform manifest, not an attestation index.
           provenance: false
           push: ${{ github.event_name == 'push' }}
-          tags: ghcr.io/${{ github.repository }}:${{ github.sha }}
+          # A fixed name, so a renamed repository still pushes where
+          # bunny.json pulls from.
+          tags: ghcr.io/klausbreyer/tldr:${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
