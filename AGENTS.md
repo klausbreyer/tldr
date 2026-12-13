@@ -184,8 +184,8 @@ a summary of the last 24 hours from `Tldr.Cache`, or joins the one job of
 that address and language, which goes on when the page is gone and puts its
 summary into the cache. A cached summary shows when it was saved. After a
 switch of the language, a summary in the other language offers to
-summarize itself in the new one. "Copy summary" copies it with its
-tldr.tf address; under it are links to that address and to the source. The list lives in the LiveView process. Its addresses go into the address bar (`/<address><address>`),
+summarize itself in the new one. Its copy button copies it with its
+tldr.tf address; next to it are links to that address and to the source. The list lives in the LiveView process. Its addresses go into the address bar (`/<address><address>`),
 and opening that address summarizes them again (`docs/decisions/011`). So
 `tldr.tf/` in front of a link, or of several in a row, summarizes them. A
 link to one address with a cached summary shows that summary in its link

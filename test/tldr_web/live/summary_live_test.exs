@@ -64,7 +64,7 @@ defmodule TldrWeb.SummaryLiveTest do
     assert has_element?(view, ~s(footer a[href="https://tldr.tf/privacy"][target="_blank"]))
     refute has_element?(view, "footer a:not([target='_blank'])")
     assert render_async(view) =~ "Summary of Page /one."
-    assert view |> element("button", "DE") |> render_click() =~ "Zusammenfassung kopieren"
+    assert view |> element("button", "DE") |> render_click() =~ "Zusammenfassung"
     refute has_element?(view, "#summarize")
   end
 
@@ -289,17 +289,17 @@ defmodule TldrWeb.SummaryLiveTest do
     render_async(view)
 
     share = TldrWeb.Endpoint.url() <> "/https://example.com/one"
-    assert has_element?(view, ~s(#summaries a[href="#{share}"][target="_blank"]), "tldr.tf link")
+    assert has_element?(view, ~s(#summaries a[href="#{share}"][target="_blank"]), "tldr")
 
     assert has_element?(
              view,
              ~s(#summaries a[href="https://example.com/one"][target="_blank"]),
-             "example.com link"
+             "example.com"
            )
 
     [copy] =
       view
-      |> element("#summaries button", "Copy summary")
+      |> element("#summaries button", "Summary")
       |> render()
       |> Floki.parse_fragment!()
       |> Floki.attribute("data-copy")

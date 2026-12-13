@@ -300,7 +300,8 @@ defmodule TldrWeb.SummaryLive do
             {keep_compounds(point)}
           </li>
         </ul>
-        <div class="mt-5 text-[15px] font-medium whitespace-nowrap sm:mt-6">
+        <%!-- Copy the summary, open it on tldr.tf to share it, open its source. --%>
+        <div class="mt-5 flex flex-wrap gap-x-3.5 gap-y-2 text-[15px] font-medium whitespace-nowrap sm:mt-6 sm:gap-x-5">
           <button
             type="button"
             class="group -my-3 inline-flex cursor-pointer items-center gap-1.5 py-3"
@@ -316,14 +317,8 @@ defmodule TldrWeb.SummaryLive do
             </span>
             <.icon name="hero-square-2-stack" class="size-4" />
           </button>
-        </div>
-        <%!-- Where the summary can be shared, and where it comes from. --%>
-        <div class="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium whitespace-nowrap sm:gap-x-5">
-          <.open_link href={share_url(@item.url)} label={Words.t(@language, :tldr_link)} />
-          <.open_link
-            href={@item.summary.url}
-            label={Words.t(@language, :source_link, name: source_name(@item))}
-          />
+          <.open_link href={share_url(@item.url)} label="tldr" />
+          <.open_link href={@item.summary.url} label={source_name(@item)} />
         </div>
       </div>
     </article>
@@ -501,7 +496,7 @@ defmodule TldrWeb.SummaryLive do
   defp source_name(%{kind: :youtube}), do: "YouTube"
   defp source_name(%{summary: summary}), do: host(summary.url)
 
-  # What "Copy summary" copies: the summary and its tldr.tf address.
+  # What the copy button copies: the summary and its tldr.tf address.
   defp copy_text(%{summary: summary, url: url}) do
     points = Enum.map_join(summary.points, "\n", &"- #{&1}")
 
