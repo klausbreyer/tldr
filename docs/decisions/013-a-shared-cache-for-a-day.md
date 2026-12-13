@@ -4,6 +4,11 @@
 Accepted. Supersedes "no database" of ADR-001, and the per-tab key, the ten
 minutes in memory and the copy in the browser of ADR-012.
 
+Amended 2026-12-13: the button to summarize again is gone. Klaus found it
+unneeded next to the cache. A summary in the other language is offered
+again after a switch of the language, through the cache like any other.
+A poor summary now stays for up to 24 hours.
+
 ## Date
 2026-11-13
 
@@ -22,8 +27,7 @@ its fragment) and the language. `Tldr.Cache` reads and writes it.
 `Tldr.Job.summarize/2` takes a summary of the last 24 hours from the cache.
 Otherwise it starts or joins the one job of that address and language. The
 job puts a summary into the cache, but not an error, and ends. The page
-shows when a cached summary was saved and a button to summarize again. That
-skips the cache and replaces the row for every reader.
+shows when a cached summary was saved.
 
 Every write deletes the rows older than 24 hours. A database that fails is
 a miss, so tldr goes on without the cache. A release runs the migrations at

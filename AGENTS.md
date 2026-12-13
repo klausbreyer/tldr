@@ -24,8 +24,7 @@ When there is nothing to summarize, it says so and invents nothing.
 
 No accounts, no history, nothing about who asked. A finished summary is
 kept with its address for 24 hours and shared by every reader: the next
-one gets it without a new request and can refresh it
-(`docs/decisions/013`). A feature that needs to remember anything more
+one gets it without a new request (`docs/decisions/013`). A feature that needs to remember anything more
 needs a decision first.
 
 ## A note from Klaus
@@ -183,8 +182,10 @@ the single layout, two or more turn the page into a list, newest first. Each
 address waits in a `start_async` task for `Tldr.Job.summarize/2`. It takes
 a summary of the last 24 hours from `Tldr.Cache`, or joins the one job of
 that address and language, which goes on when the page is gone and puts its
-summary into the cache. A cached summary shows when it was saved and a
-button to summarize again. The list lives in the LiveView process. Its addresses go into the address bar (`/<address><address>`),
+summary into the cache. A cached summary shows when it was saved. After a
+switch of the language, a summary in the other language offers to
+summarize itself in the new one. "Copy summary" copies it with its
+tldr.tf address; under it are links to that address and to the source. The list lives in the LiveView process. Its addresses go into the address bar (`/<address><address>`),
 and opening that address summarizes them again (`docs/decisions/011`). So
 `tldr.tf/` in front of a link, or of several in a row, summarizes them. A
 link to one address with a cached summary shows that summary in its link

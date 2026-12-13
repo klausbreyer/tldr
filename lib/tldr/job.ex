@@ -20,17 +20,15 @@ defmodule Tldr.Job do
   @doc """
   Summarizes `address` like `Tldr.Summarizer.summarize/2`, from the cache
   when it can. The third element is the time the cached summary was saved,
-  or nil for a new one. `fresh: true` skips the cache. The other `opts` go
-  to the summarizer.
+  or nil for a new one. `opts` go to the summarizer.
   """
   @spec summarize(String.t(), keyword()) ::
           {:ok, Tldr.Summary.t(), DateTime.t() | nil} | {:error, term()}
   def summarize(address, opts \\ []) do
-    {fresh, opts} = Keyword.pop(opts, :fresh, false)
     opts = Keyword.put_new(opts, :language, Language.default())
 
     with {:ok, {_kind, url}} <- Source.parse(address) do
-      case if(fresh, do: :miss, else: Cache.fetch(url, opts[:language])) do
+      case Cache.fetch(url, opts[:language]) do
         {:ok, summary, saved} -> {:ok, summary, saved}
         :miss -> await(url, opts)
       end
